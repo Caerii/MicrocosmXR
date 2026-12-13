@@ -35,7 +35,13 @@ export function useStream(url: string) {
 
     ws.onopen = () => {
       setConnected(true);
-      flush();
+      setWorldState({
+        ...stateRef.current,
+        sections: new Map(stateRef.current.sections),
+        dirtySectionKeys: new Set(stateRef.current.dirtySectionKeys),
+        blockEntities: [...stateRef.current.blockEntities],
+        entities: [...stateRef.current.entities],
+      });
     };
     ws.onclose = (event) => {
       setConnected(false);

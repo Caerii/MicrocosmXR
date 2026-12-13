@@ -71,16 +71,21 @@ export function Scene({ worldState }: SceneProps) {
       alert("WebXR not available. Use Quest browser or Chrome for Android.");
       return;
     }
+    const gl = glRef.current;
+    if (!gl?.xr) {
+      alert("Canvas not ready. Wait for the scene to load, then tap Enter AR again.");
+      return;
+    }
     try {
+      const supported = await navigator.xr.isSessionSupported?.("immersive-ar");
+      if (supported === false) {
+        alert("AR not supported in this browser. Use Quest Browser or Chrome (Android).");
+        return;
+      }
       const session = await navigator.xr.requestSession("immersive-ar", {
         optionalFeatures: ["local-floor"],
       });
       sessionRef.current = session;
-      const gl = glRef.current;
-      if (!gl?.xr) {
-        session.end();
-        return;
-      }
       gl.xr.setSession(session);
       gl.setClearColor(0x000000, 0);
       setXrActive(true);
@@ -91,7 +96,8 @@ export function Scene({ worldState }: SceneProps) {
       });
     } catch (e) {
       console.warn("WebXR AR session failed", e);
-      alert("Could not start AR. Try the Quest browser and allow permissions.");
+      const msg = e instanceof Error ? e.message : String(e);
+      alert(`Could not start AR: ${msg}. Use Quest Browser, allow permissions, and use HTTPS.`);
     }
   }, [xrActive, exitAR]);
 
@@ -99,7 +105,12 @@ export function Scene({ worldState }: SceneProps) {
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <Canvas
         camera={{ position: [CAMERA_DISTANCE, CAMERA_DISTANCE, CAMERA_DISTANCE], fov: 50 }}
-        gl={{ antialias: true, xrCompatible: true }}
+        gl={{
+          antialias: true,
+          xrCompatible: true,
+          powerPreference: "high-performance",
+          stencil: false,
+        }}
         style={{ width: "100%", height: "100%" }}
         onCreated={({ gl }) => {
           gl.xr.enabled = true;
@@ -110,7 +121,14 @@ export function Scene({ worldState }: SceneProps) {
         <ambientLight intensity={0.6} />
         <directionalLight position={[40, 60, 40]} intensity={0.8} castShadow />
         {!xrActive && <OrbitControls makeDefault enableDamping dampingFactor={0.05} />}
-        {worldState && <SceneContent worldState={worldState} xrActive={xrActive} />}
+        {worldState && (
+          <SceneContent
+            worldState={worldState}
+            xrActive={xrActive}
+            arScale={arScale}
+            arPosition={arPosition}
+          />
+        )}
       </Canvas>
       <div style={{ position: "absolute", bottom: 16, right: 16, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8, pointerEvents: "auto" }}>
         {xrActive && (

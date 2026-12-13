@@ -1,9 +1,20 @@
-import { blockStateToBaseId, getBlockTileForFace, tileToUV, type BlockFace } from "./blockAtlas";
+import { blockStateToBaseId, getBlockTileForFace, getFoliageTile, tileToUV, type BlockFace } from "./blockAtlas";
 
 const BLOCKS_PER_CHUNK = 16;
 const DISPLAY_SCALE = 1;
 
 const AIR_LIKE = new Set(["minecraft:air", "minecraft:cave_air", "minecraft:void_air"]);
+
+/** Minecraft-style foliage: render as cross (two perpendicular vertical quads) instead of cube. */
+const FOLIAGE_BLOCK_IDS = new Set([
+  "minecraft:short_grass", "minecraft:tall_grass", "minecraft:fern", "minecraft:large_fern",
+  "minecraft:dandelion", "minecraft:poppy", "minecraft:blue_orchid", "minecraft:allium",
+  "minecraft:azure_bluet", "minecraft:red_tulip", "minecraft:orange_tulip", "minecraft:white_tulip", "minecraft:pink_tulip",
+  "minecraft:oxeye_daisy", "minecraft:cornflower", "minecraft:lily_of_the_valley", "minecraft:torchflower",
+  "minecraft:sunflower", "minecraft:lilac", "minecraft:rose_bush", "minecraft:peony",
+  "minecraft:sugar_cane", "minecraft:bamboo", "minecraft:cactus",
+  "minecraft:dead_bush", "minecraft:nether_sprouts",
+]);
 
 /** Face order: +X, -X, +Y, -Y, +Z, -Z. */
 const FACE_NORMALS: [number, number, number][] = [
@@ -46,7 +57,7 @@ function pushQuad(
   uvs.push(u1, v0, u1, v1, u0, v1, u1, v0, u0, v1, u0, v0);
 }
 
-/** Build positions, normals, uvs for visible faces only (6 vertices per face = two triangles). */
+/** Build positions, normals, uvs for visible faces only. Returns solid mesh and foliage mesh (cross quads). */
 export function buildSectionMesh(
   palette: string[],
   indices: Uint16Array,
@@ -56,10 +67,16 @@ export function buildSectionMesh(
   originX: number,
   originY: number,
   originZ: number
-): { position: Float32Array; normal: Float32Array; uv: Float32Array } {
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const uvs: number[] = [];
+): {
+  solid: { position: Float32Array; normal: Float32Array; uv: Float32Array };
+  foliage: { position: Float32Array; normal: Float32Array; uv: Float32Array };
+} {
+  const solidPos: number[] = [];
+  const solidNorm: number[] = [];
+  const solidUv: number[] = [];
+  const foliagePos: number[] = [];
+  const foliageNorm: number[] = [];
+  const foliageUv: number[] = [];
 
   for (let ly = 0; ly < BLOCKS_PER_CHUNK; ly++) {
     for (let lz = 0; lz < BLOCKS_PER_CHUNK; lz++) {
@@ -78,17 +95,27 @@ export function buildSectionMesh(
           y1 = wy + DISPLAY_SCALE;
         const z0 = wz,
           z1 = wz + DISPLAY_SCALE;
+        const xm = (x0 + x1) / 2,
+          zm = (z0 + z1) / 2;
+
+        if (FOLIAGE_BLOCK_IDS.has(baseId)) {
+          const [tx, ty] = getFoliageTile(baseId);
+          const [u0, v0, u1, v1] = tileToUV(tx, ty);
+          pushQuad(foliagePos, foliageNorm, foliageUv, [xm, y0, z0], [xm, y1, z0], [xm, y1, z1], [xm, y0, z1], 1, 0, 0, u0, v0, u1, v1);
+          pushQuad(foliagePos, foliageNorm, foliageUv, [x0, y0, zm], [x1, y0, zm], [x1, y1, zm], [x0, y1, zm], 0, 0, -1, u0, v0, u1, v1);
+          continue;
+        }
 
         const pushFace = (face: BlockFace) => {
           const [tx, ty] = getBlockTileForFace(baseId, face);
           const [u0, v0, u1, v1] = tileToUV(tx, ty);
           const [nx, ny, nz] = FACE_NORMALS[face];
-          if (face === 0) pushQuad(positions, normals, uvs, [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], nx, ny, nz, u0, v0, u1, v1);
-          else if (face === 1) pushQuad(positions, normals, uvs, [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0], nx, ny, nz, u0, v0, u1, v1);
-          else if (face === 2) pushQuad(positions, normals, uvs, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], nx, ny, nz, u0, v0, u1, v1);
-          else if (face === 3) pushQuad(positions, normals, uvs, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], nx, ny, nz, u0, v0, u1, v1);
-          else if (face === 4) pushQuad(positions, normals, uvs, [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1], nx, ny, nz, u0, v0, u1, v1);
-          else pushQuad(positions, normals, uvs, [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0], nx, ny, nz, u0, v0, u1, v1);
+          if (face === 0) pushQuad(solidPos, solidNorm, solidUv, [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], nx, ny, nz, u0, v0, u1, v1);
+          else if (face === 1) pushQuad(solidPos, solidNorm, solidUv, [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0], nx, ny, nz, u0, v0, u1, v1);
+          else if (face === 2) pushQuad(solidPos, solidNorm, solidUv, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], nx, ny, nz, u0, v0, u1, v1);
+          else if (face === 3) pushQuad(solidPos, solidNorm, solidUv, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], nx, ny, nz, u0, v0, u1, v1);
+          else if (face === 4) pushQuad(solidPos, solidNorm, solidUv, [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1], nx, ny, nz, u0, v0, u1, v1);
+          else pushQuad(solidPos, solidNorm, solidUv, [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0], nx, ny, nz, u0, v0, u1, v1);
         };
         if (!isSolid(palette, indices, lx + 1, ly, lz)) pushFace(0);
         if (!isSolid(palette, indices, lx - 1, ly, lz)) pushFace(1);
@@ -101,8 +128,15 @@ export function buildSectionMesh(
   }
 
   return {
-    position: new Float32Array(positions),
-    normal: new Float32Array(normals),
-    uv: new Float32Array(uvs),
+    solid: {
+      position: new Float32Array(solidPos),
+      normal: new Float32Array(solidNorm),
+      uv: new Float32Array(solidUv),
+    },
+    foliage: {
+      position: new Float32Array(foliagePos),
+      normal: new Float32Array(foliageNorm),
+      uv: new Float32Array(foliageUv),
+    },
   };
 }

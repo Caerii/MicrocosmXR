@@ -119,6 +119,10 @@ const lavaNames = new Set(["lava_still", "lava_flow"]);
 const grassNames = new Set([
   "grass_block_top", "grass_block_side", "grass", "tall_grass", "fern", "large_fern", "sugar_cane",
   "grass_block_carried", "potted_fern",
+  // Foliage cross-block textures (grayscale in JAR; need grass green tint)
+  "short_grass", "short_dry_grass",
+  "tall_grass_bottom", "tall_grass_top",
+  "large_fern_bottom", "large_fern_top",
 ]);
 const foliageColormapNames = new Set([
   "oak_leaves", "jungle_leaves", "acacia_leaves", "dark_oak_leaves", "mangrove_leaves", "vines", "azalea_leaves",

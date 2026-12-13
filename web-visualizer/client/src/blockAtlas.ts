@@ -47,6 +47,25 @@ const FLUID_ALIASES: Record<string, string> = {
   "minecraft:lava": "minecraft:lava_still",
 };
 
+/** Foliage/cross blocks: block id → atlas texture name (e.g. tall_grass has no single texture, use _bottom). */
+const FOLIAGE_TEXTURE_ALIASES: Record<string, string> = {
+  "minecraft:tall_grass": "minecraft:tall_grass_bottom",
+  "minecraft:large_fern": "minecraft:large_fern_bottom",
+  "minecraft:sunflower": "minecraft:sunflower_front",
+  "minecraft:lilac": "minecraft:lilac_bottom",
+  "minecraft:rose_bush": "minecraft:rose_bush_bottom",
+  "minecraft:peony": "minecraft:peony_bottom",
+};
+
+/** Get atlas tile for foliage/cross blocks (use texture alias when block has _top/_bottom). */
+export function getFoliageTile(baseId: string): [number, number] {
+  const lower = baseId.toLowerCase();
+  const lookupId = FOLIAGE_TEXTURE_ALIASES[lower] ?? lower;
+  const tile = BLOCK_TILE[lookupId] ?? BLOCK_TILE[lower];
+  if (tile) return tile;
+  return getBlockTileForFace(lower, 0);
+}
+
 /** Get atlas tile for a specific face so grass_block gets top/side/bottom textures. */
 export function getBlockTileForFace(baseId: string, face: BlockFace): [number, number] {
   const lower = baseId.toLowerCase();
@@ -57,6 +76,7 @@ export function getBlockTileForFace(baseId: string, face: BlockFace): [number, n
     if (top) return top;
   }
   if (face === 3) {
+    if (lower === "minecraft:grass_block") return BLOCK_TILE["minecraft:dirt"] ?? [1, 0];
     const bottom = BLOCK_TILE[lookupId + "_bottom"] ?? BLOCK_TILE[lower + "_bottom"];
     if (bottom) return bottom;
   }
