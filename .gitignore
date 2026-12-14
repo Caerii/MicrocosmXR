@@ -14,3 +14,14 @@
 /web-visualizer/scripts/node_modules
 /fabric-mod/node_modules
 /fabric-mod/run/world
+
+# Unity generated folders (rebuilt by the editor on open)
+/MicrocosmXR/[Ll]ibrary/
+/MicrocosmXR/[Tt]emp/
+/MicrocosmXR/[Oo]bj/
+/MicrocosmXR/[Ll]ogs/
+/MicrocosmXR/[Uu]ser[Ss]ettings/
+
+# Fabric mod: compiled classes and the local test server folder
+/fabric-mod/bin/
+/fabric-mod/run/
